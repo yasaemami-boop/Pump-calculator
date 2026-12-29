@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="محاسبات پمپ">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<title>محاسبات پمپ | سعید امامی</title>
+<style>
+:root{color-scheme:light;--bg:#e9eef0;--card:#fff;--ink:#132a33;--mute:#5b7079;--line:#ccd8dc;--main:#0d5566;--brass:#b98a2e;--bad:#b3362b;--ok:#24764a}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0e1b21;--card:#172a32;--ink:#e6eff2;--mute:#94adb6;--line:#2c454f;--main:#1b7187;--brass:#dbad52;--bad:#ff8c7f;--ok:#6fd39c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 -apple-system,Tahoma,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--main);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;border-bottom:4px solid var(--brass)}
+h1{font-size:21px;margin:0}header small{opacity:.85}
+nav{display:flex;gap:8px;padding:10px;position:sticky;top:0;background:var(--bg);z-index:2;padding-top:max(10px,env(safe-area-inset-top))}
+nav button{flex:1;font-size:13px!important;padding:8px 2px!important;font:inherit;font-weight:700;padding:10px;border:2px solid var(--main);border-radius:10px;background:none;color:var(--ink)}
+nav button.on{background:var(--main);color:#fff}
+main{max-width:640px;margin:auto;padding:0 10px 20px}
+details,.box{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:10px 12px}
+summary,h2{font-size:16px;font-weight:700;margin:0}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+label{font-size:12.5px;color:var(--mute);display:flex;flex-direction:column;justify-content:flex-end}
+input,select{font:inherit;font-size:16px;width:100%;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input{direction:ltr;text-align:center}
+table{width:100%;border-collapse:collapse}td{padding:5px 0;border-bottom:1px solid var(--line)}td+td{text-align:left;font-weight:700;direction:ltr}
+.w{border-right:4px solid var(--bad);padding:4px 10px;margin:6px 0}.y{border-color:var(--ok)}
+th{font-size:11.5px;color:var(--mute);border-bottom:2px solid var(--brass);padding:4px}ul{padding-right:18px;margin:6px 0}.use{width:100%;font:inherit;padding:10px;margin-bottom:10px;border:0;border-radius:10px;background:var(--brass);color:#000}.fx{direction:ltr;text-align:left;font:13px/1.9 ui-monospace,Menlo,monospace;background:var(--bg);border-radius:8px;padding:6px 8px;overflow-x:auto;white-space:pre}svg{width:100%;direction:ltr}svg text{fill:var(--mute);font-size:11px}
+footer{text-align:center;color:var(--mute);font-size:12px;padding:8px}
+</style></head><body>
+<header><h1>محاسبات پمپ</h1><small>طراحی: سعید امامی (Saeed Emami)</small></header>
+<nav><button id="tc">سانتریفیوژ</button><button id="tp">جابجایی مثبت</button><button id="ts">پایپینگ</button><button id="tg">راهنما</button></nav>
+<main><form id="f" onsubmit="return false"></form><div id="out"></div>
+<footer>نتایج برآورد مهندسی است؛ پیش از خرید یا بهره‌برداری با منحنی و دیتاشیت سازنده تطبیق دهید.<br>© سعید امامی</footer></main>
+<script>
+const G=9.80665,ATM=1.01325,$=id=>document.getElementById(id);
+const sec=(t,a,o)=>({t,a,o});
+const FL={w20:['آب 20°C',998.2,1.004,.0234,2.2,'w'],w60:['آب 60°C',983.2,.475,.1995,2.2,'w'],w80:['آب 80°C',971.8,.365,.4739,2.2,'w'],
+lpg:['LPG (پروپان مایع) 20°C',500,.2,8.4,.35,'f'],gsl:['بنزین 20°C',740,.6,.55,1,'f'],ker:['نفت سفید 20°C',800,2.3,.01,1.3,'f'],gol:['گازوئیل 20°C',840,4,.005,1.4,'f'],crd:['نفت خام سبک 20°C',850,10,.3,1.4,'f'],hfo:['نفت کوره 80°C',950,180,.01,1.6,'o'],
+h46:['روغن هیدرولیک VG46 40°C',870,46,.001,1.7,'o'],l220:['روغن VG220 40°C',890,220,.001,1.7,'o'],veg:['روغن خوراکی 20°C',915,70,.001,1.8,'o'],
+jce:['شربت خام نیشکر 15Bx 30°C',1058,1,.042,2.4,'s'],s60:['شربت غلیظ 60Bx 60°C',1270,7.7,.18,3,'s'],s65:['شربت غلیظ 65Bx 40°C',1310,34,.063,3,'s'],mol:['ملاس 40°C',1420,4000,.05,3.5,'s']};
+const FLO=[['','دستی'],...Object.entries(FL).map(([k,v])=>[k,v[0]])];
+const TIPS={f:'🔥 سیال قابل اشتعال: اتصال زمین، موتور ضدانفجار، آب‌بند مناسب (API 682) و شیر تخلیه انبساط حرارتی در خط محبوس.',o:'روغن: ویسکوزیته با دما شدیداً تغییر می‌کند؛ راه‌اندازی سرد را جدا بررسی و در صورت نیاز Heat tracing کنید.',s:'شربت و ملاس: استنلس 304/316، خط شیب‌دار و قابل شست‌وشو، جلوگیری از کریستاله شدن (گرمایش) و فلاش آب‌بند.'};
+const fluidNote=(i,w)=>{const x=FL[i.fl];if(x&&TIPS[x[5]])w.push(TIPS[x[5]]);if(x)w.push('ℹ️ خواص سیال مقادیر معمول‌اند (به‌ویژه برش نفتی و غلظت شربت)؛ با آزمایشگاه تطبیق دهید.')};
+// ANSI/HI 9.6.7 viscosity correction
+const visc=i=>{const B=16.5*Math.sqrt(i.nu)*i.hr**.0625/(i.qr**.375*i.rpm**.25);return B>1?{B,cq:Math.exp(-.165*Math.log10(B)**3.15),ce:B**(-.0547*B**.69)}:{B,cq:1,ce:1}};
+const headV=(i,q,r)=>{const v=visc(i);return(r*r*i.h0-(i.h0-i.hr)/i.qr**2*(q/v.cq)**2)*(1-(1-v.cq)*(q/(v.cq*r*i.qr))**.75)};
+const fluid=sec('سیال',[['fl','نوع سیال (مایع)',FLO,'w20'],['rho','چگالی kg/m³',998],['nu','ویسکوزیته cSt',1],['pv','فشار بخار bar(abs)',.023]]);
+const pipes=sec('مخازن و لوله‌کشی',[
+['ps','فشار مخزن مکش barg',0],['pd','فشار مقصد barg',2],
+['zs','ارتفاع مایع مکش از محور پمپ m (پایین‌تر: منفی)',2],['zd','ارتفاع مقصد از محور پمپ m',20],
+['ds','قطر داخلی مکش mm',102.3],['dd','قطر داخلی رانش mm',77.9],
+['ls','طول لوله مکش m',6],['ld','طول لوله رانش m',80],
+['ks','مجموع K اتصالات مکش',2],['kd','مجموع K رانش (با خروجی)',8],['e','زبری لوله mm',.045]]);
+const motor=sec('الکتروموتور',[['kw','توان پلاک kW',15],['v','ولتاژ سه‌فاز V',400],['pf','ضریب توان cosφ',.85],['em','راندمان موتور %',90],['rpm','دور موتور rpm',2900],['hr_y','ساعت کار در سال',6000]]);
+const arr=[['mode','آرایش',[['one','تکی'],['par','موازی'],['ser','سری']]],['n','تعداد پمپ (در سری/موازی)',2]];
+const FORMS={
+c:[sec('آرایش پمپ‌ها: تکی، موازی، سری',arr,1),sec('پمپ (منحنی یک دستگاه)',[['q','دبی مورد نیاز کل m³/h',60],['h0','هد شات‌آف m',50],['qr','دبی BEP m³/h',70],['hr','هد در BEP m',40],['eta','راندمان BEP %',72],['npr','NPSHr در BEP m',3],['sp','دور کاری نسبت به نامی % (VFD)',100]],1),motor,pipes,fluid],
+p:[sec('آرایش پمپ‌ها: تکی، موازی، سری',arr,1),sec('پمپ جابجایی مثبت',[['type','نوع',[['rec','پیستونی / پلانجری'],['rot','دنده‌ای / اسکرو / لوب']]],['N','دور پمپ rpm',200],
+['D','قطر پیستون mm (رفت‌وبرگشتی)',60],['S','کورس mm (رفت‌وبرگشتی)',100],['z','تعداد سیلندر',[['1','۱'],['2','۲'],['3','۳'],['5','۵']],'3'],['act','عملکرد',[['1','یک‌طرفه'],['2','دوطرفه (۱ یا ۲ سیلندر)']]],['rod','قطر میله mm (دوطرفه)',25],
+['vd','جابجایی cm³/rev (دورانی)',500],['ev','راندمان حجمی %',92],['eh','راندمان مکانیکی %',88],['npr','NPSHr سازنده m',3],['Kf','ضریب K شتاب (آب ۱٫۴، روغن داغ ۲٫۵)',1.4],['mawp','حداکثر فشار مجاز پمپ barg',40]],1),motor,pipes,fluid]};
+// NPS: OD, STD wall (mm), max span m (MSS SP-58, water service)
+const PIPE={'1':[33.4,3.38,2.1],'1½':[48.3,3.68,2.7],'2':[60.3,3.91,3],'2½':[73,5.16,3.4],'3':[88.9,5.49,3.7],'4':[114.3,6.02,4.3],'6':[168.3,7.11,5.2],'8':[219.1,8.18,5.8],'10':[273,9.27,6.7],'12':[323.8,9.53,7],'14':[355.6,9.53,7.6],'16':[406.4,9.53,8.2],'18':[457,9.53,8.5],'20':[508,9.53,9.1],'24':[610,9.53,9.8]};
+// S (MPa), E (MPa), alpha (1/K), density kg/m3, max temp used here
+const MAT={cs:{S:138,E:203000,a:11.7e-6,r:7850,T:200},ss:{S:115,E:195000,a:16.6e-6,r:8000,T:150}};
+FORMS.s=[sec('انتخاب سایز لوله',[['q','دبی خط m³/h',60],['vs','سرعت هدف مکش m/s',1.2],['vd','سرعت هدف رانش m/s',2.5]],1),
+sec('مشخصات خط برای تنش و ساپورت',[['nps','سایز مورد بررسی',[['auto','سایز پیشنهادی رانش'],...Object.keys(PIPE).map(k=>[k,k+' اینچ'])]],['mat','جنس',[['cs','کربن استیل A106 Gr.B'],['ss','استنلس A312 TP304L']]],
+['P','فشار طراحی barg',10],['T','دمای کاری °C',80],['Ta','دمای نصب °C',20],['c','خوردگی مجاز mm',1.5],['rf','چگالی سیال kg/m³',998],['wi','وزن عایق kg/m',0],['sp','فاصله ساپورت m (0 = طبق جدول)',0],['L','فاصله بین دو انکر m',20]],1)];
+for(const t of ['c','p']){const f=FORMS[t].pop();FORMS[t].unshift({...f,o:1})}
+const GAS={ng:['گاز طبیعی',16.8],air:['هوا',28.97],n2:['نیتروژن',28.01]};
+FORMS.s.unshift(sec('سیال خط',[['fl','نوع سیال',[...FLO,...Object.entries(GAS).map(([k,v])=>[k,v[0]])],'w20']],1));
+FORMS.s.push(sec('داده‌های گاز (فقط وقتی سیال خط گاز است)',[['gq','دبی گاز Nm³/h',1000],['gP','فشار خط barg',4],['gT','دمای گاز °C',25],['gZ','ضریب تراکم Z',1],['gv','سرعت هدف m/s',20],['gL','طول خط m',100],['gK','مجموع K اتصالات',5]]));
+FORMS.g=[];
+let tab='c';
+const KEY='pumpcalc-se';let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch(x){}
+const TXT=['zs','zd','ps','pd','T','Ta','gT'];
+function build(){
+ $('f').innerHTML=FORMS[tab].map(s=>`<details ${s.o?'open':''}><summary>${s.t}</summary><div class="g">${s.a.map(([id,l,d,def])=>{
+  const val=saved[tab+id]??(Array.isArray(d)?def??d[0][0]:d);
+  return `<label>${l}${Array.isArray(d)?`<select id="${id}">${d.map(([k,t])=>`<option value="${k}" ${k==val?'selected':''}>${t}</option>`).join('')}</select>`:`<input id="${id}" value="${val}" inputmode="${TXT.includes(id)?'text':'decimal'}">`}</label>`}).join('')}</div></details>`).join('');
+ $('tc').className=tab=='c'?'on':'';$('tp').className=tab=='p'?'on':'';$('ts').className=tab=='s'?'on':'';$('tg').className=tab=='g'?'on':'';calc();
+}
+const num=s=>{s=String(s).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[٫,\/]/g,'.').replace('−','-').trim();return s===''?NaN:Number(s)};
+function line(Q,d,L,K,i){ // Q m3/s
+ const D=d/1000,v=Q/(Math.PI*D*D/4),Re=v*D/(i.nu*1e-6);
+ const f=Re<=0?0:Re<2300?64/Re:.25/Math.log10(i.e/d/3.7+5.74/Re**.9)**2;
+ return{v,Re,h:(f*L/D+K)*v*v/(2*G)};
+}
+function system(Q,i){
+ const s=line(Q,i.ds,i.ls,i.ks,i),d=line(Q,i.dd,i.ld,i.kd,i),stat=(i.pd-i.ps)*1e5/(i.rho*G)+i.zd-i.zs;
+ return{s,d,stat,H:stat+s.h+d.h};
+}
+const F=(x,n=2)=>isFinite(x)?x.toFixed(n):'—';
+const tbl=(t,r)=>`<div class="box"><h2>${t}</h2><table>${r.map(a=>`<tr><td>${a[0]}</td><td>${a[1]}</td></tr>`).join('')}</table></div>`;
+const notes=w=>`<div class="box"><h2>ارزیابی</h2>${w.length?w.map(t=>`<div class="w">${t}</div>`).join(''):'<div class="w y">در محدوده‌های بررسی‌شده مشکلی دیده نشد.</div>'}</div>`;
+function elec(P,i,w){ // P: shaft kW per pump
+ const Pin=P/(i.em/100),I=Pin*1000/(Math.sqrt(3)*i.v*i.pf),k=P<22?1.25:P<=55?1.15:1.1,req=P*k;
+ const std=[.37,.55,.75,1.1,1.5,2.2,3,4,5.5,7.5,11,15,18.5,22,30,37,45,55,75,90,110,132,160,200,250,315,355,400,500,630].find(x=>x>=req);
+ if(P>i.kw)w.push('⛔ موتور اضافه‌بار می‌شود: توان محور از توان پلاک بیشتر است.');else if(i.kw<req)w.push('⚠️ حاشیه توان موتور کمتر از مقدار توصیه‌شده است.');
+ return[['توان ورودی برق (هر پمپ) kW',F(Pin)],['جریان تقریبی A',F(I,1)],['بارگیری موتور %',F(P/i.kw*100,0)],['حداقل موتور پیشنهادی kW',std??'بیش از 630'],['مصرف سالانه هر پمپ kWh',F(Pin*i.hr_y,0)]];
+}
+function pipeRows(s,d,i,w,lo,hi){
+ if(s.v>lo)w.push(`⚠️ سرعت مکش ${F(s.v)} m/s است؛ پیشنهاد حداکثر ${lo}. قطر مکش را بزرگ‌تر کنید.`);
+ if(d.v>hi)w.push(`⚠️ سرعت رانش ${F(d.v)} m/s است؛ پیشنهاد حداکثر ${hi}.`);
+ if([s,d].some(x=>x.Re>2300&&x.Re<4000))w.push('⚠️ جریان در ناحیه گذار است؛ افت اصطکاکی قطعیت کمتری دارد.');
+ return[['سرعت مکش / رانش m/s',F(s.v)+' / '+F(d.v)],['عدد رینولدز مکش / رانش',F(s.Re,0)+' / '+F(d.Re,0)],['افت مکش / رانش m',F(s.h)+' / '+F(d.h)]];
+}
+function chart(hp,hs,Qm,Qo,Ho){
+ const pts=fn=>Array.from({length:41},(_,k)=>{const q=Qm*k/40;return[q,fn(q)]});
+ const a=pts(hp),b=pts(hs),all=[...a,...b].map(p=>p[1]),y0=Math.min(0,...b.map(p=>p[1])),y1=Math.max(...all)*1.05;
+ const X=q=>36+q/Qm*310,Y=h=>190-(h-y0)/(y1-y0)*175;
+ const path=(p,c)=>`<polyline fill="none" stroke="var(${c})" stroke-width="3" points="${p.filter(x=>x[1]>=y0).map(x=>X(x[0])+','+Y(x[1]))}"/>`;
+ let g='';for(let k=0;k<5;k++){const h=y0+(y1-y0)*k/4,q=Qm*k/4;g+=`<path d="M36 ${Y(h)}H346" stroke="var(--line)"/><text x="0" y="${Y(h)+4}">${F(h,0)}</text><text x="${X(q)-10}" y="206">${F(q,0)}</text>`}
+ return`<div class="box"><h2>منحنی پمپ و سیستم</h2><svg viewBox="0 0 360 215">${g}${path(a,'--main')}${path(b,'--brass')}${Qo?`<circle cx="${X(Qo)}" cy="${Y(Ho)}" r="6" fill="var(--bad)"/>`:''}</svg><small>آبی: پمپ‌ها، طلایی: سیستم (هد m برحسب m³/h)</small></div>`;
+}
+const grid=(rows,note)=>`<div class="box"><h2>مقایسهٔ آرایش‌ها (سری و موازی)</h2><div style="overflow-x:auto"><table style="font-size:12.5px;text-align:center"><tr>${rows[0].map(c=>`<th>${c}</th>`).join('')}</tr>${rows.slice(1).map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div><small>${note}</small></div>`;
+const layouts=i=>{const a=[['تکی',1,1]],m=Math.min(8,Math.max(4,i.n));for(let k=2;k<=m;k++)a.push([k+' موازی',k,1]);for(let k=2;k<=m;k++)a.push([k+' سری',1,k]);return a};
+function compareC(i){
+ const r=i.sp/100,a=(i.h0-i.hr)/i.qr**2;
+ return grid([['آرایش','دبی کل m³/h','هد کل m','هر پمپ Q / H','توان محور کل kW'],...layouts(i).map(([name,par,ser])=>{
+  const hp=Q=>ser*headV(i,Q/par,r),hs=Q=>system(Q/3600,i).H,Qm=par*visc(i).cq*r*Math.sqrt(i.h0/a);
+  if(hp(0)<=hs(1e-6)||hp(Qm)>hs(Qm))return[name,'—','—','خارج از منحنی','—'];
+  let lo=0,hi=Qm;for(let k=0;k<60;k++){const m=(lo+hi)/2;hp(m)>hs(m)?lo=m:hi=m}
+  const H=hp(lo),q=lo/par,x=q/(visc(i).cq*r*i.qr),eta=visc(i).ce*i.eta/100*effF(x),P=i.rho*G*(q/3600)*(H/ser)/eta/1000;
+  return[name,F(lo,1),F(H,1),F(q,1)+' / '+F(H/ser,1),F(P*par*ser,1)+(P>i.kw?' ⛔':'')];
+ })],'⛔ یعنی توان محور هر پمپ از توان موتور بیشتر است. دبی و هد از تقاطع منحنی پمپ‌ها با منحنی سیستم به دست آمده است.');
+}
+function compareP(i,q,qt){
+ return grid([['آرایش','دبی کل m³/h','ΔP کل bar','ΔP هر پمپ bar','توان محور کل kW'],...layouts(i).map(([name,par,ser])=>{
+  const Q=q*par,S=system(Q/3600,i),ps=i.ps+i.rho*G*(i.zs-S.s.h-S.s.v**2/(2*G))/1e5,pd=i.pd+i.rho*G*(i.zd+S.d.h-S.d.v**2/(2*G))/1e5,dp=Math.max(0,pd-ps),P=qt/3600*dp/ser*1e5/(i.eh/100)/1000;
+  return[name,F(Q,2),F(dp),F(dp/ser),F(P*par*ser)+(P>i.kw?' ⛔':'')];
+ })],'در پمپ جابجایی مثبت، موازی دبی را زیاد می‌کند؛ سری دبی را زیاد نمی‌کند و فقط فشار بین پمپ‌ها تقسیم می‌شود.');
+}
+const effF=x=>x<1?x*(2-x):Math.max(x*(2-x),.5);
+function centrifugal(i){
+ if(!(i.h0>i.hr))return'<div class="box w">هد شات‌آف باید از هد BEP بیشتر باشد.</div>';
+ const n=i.mode=='one'?1:i.n,r=i.sp/100,a=(i.h0-i.hr)/i.qr**2,par=i.mode=='par'?n:1,ser=i.mode=='ser'?n:1;
+ const hp=Q=>ser*headV(i,Q/par,r),hs=Q=>system(Q/3600,i).H,w=[];
+ const des=system(i.q/3600,i);
+ let out=tbl('سیستم در دبی مورد نیاز',[['هد استاتیک + فشاری m',F(des.stat)],['هد کل مورد نیاز m',F(des.H)],['هد پمپ‌ها در همین دبی m',F(hp(i.q))]]);
+ const Qm=par*visc(i).cq*r*Math.sqrt(i.h0/a);
+ let lo=0,hi=Qm;
+ if(hp(0)<=hs(1e-6))return out+compareC(i)+notes(['⛔ هد شات‌آف این آرایش برای غلبه بر سیستم کافی نیست؛ پمپ قوی‌تر یا آرایش سری لازم است.'])+chart(hp,hs,Qm);
+ if(hp(Qm)>hs(Qm))return out+compareC(i)+notes(['⛔ نقطه کار خارج از منحنی است (هد سیستم بسیار کم است). شیر رانش را تنگ کنید یا پمپ دیگری انتخاب کنید.'])+chart(hp,hs,Qm);
+ for(let k=0;k<60;k++){const m=(lo+hi)/2;hp(m)>hs(m)?lo=m:hi=m}
+ const Q=lo,S=system(Q/3600,i),H=hp(Q),q=Q/par,h=H/ser,x=q/(visc(i).cq*r*i.qr),eta=visc(i).ce*i.eta/100*effF(x),P=i.rho*G*(q/3600)*h/eta/1000;
+ const npa=(i.ps+ATM-i.pv)*1e5/(i.rho*G)+i.zs-S.s.h,npr=i.npr*r*r*Math.max(1,x*x),psuc=i.ps+i.rho*G*(i.zs-S.s.h-S.s.v**2/(2*G))/1e5,pdis=i.pd+i.rho*G*(i.zd+S.d.h-S.d.v**2/(2*G))/1e5;
+ const root=Math.sqrt(i.qr/3600);
+ if(Q<i.q*.98)w.push('⛔ دبی نقطه کار از دبی مورد نیاز کمتر است.');else if(Q>i.q*1.1)w.push('⚠️ دبی بیش از نیاز است؛ کاهش دور (VFD) یا تراش پروانه را بررسی کنید.');
+ if(x<.7||x>1.2)w.push(`⚠️ هر پمپ در ${F(x*100,0)}٪ دبی BEP کار می‌کند؛ محدوده مطلوب 70 تا 120٪.`);
+ if(npa<npr+.6)w.push('⛔ خطر کاویتاسیون: NPSHa حاشیه کافی (حداقل 0.6m) ندارد.');
+ if(x<.3)w.push('⛔ کمتر از حداقل جریان معمول (حدود 30٪ BEP): خطر داغ شدن و ارتعاش.');if(x>1.4)w.push('⛔ انتهای منحنی: راندمان، توان و NPSHr اینجا قابل اتکا نیست.');
+ const v=visc(i);if(v.B>1)w.push(`ℹ️ اصلاح ویسکوزیته HI 9.6.7 اعمال شد: B=${F(v.B)}، ضریب دبی ${F(v.cq)} و راندمان ${F(v.ce)}.`);
+ if(v.B>=40||i.nu>500)w.push('⛔ ویسکوزیته برای سانتریفیوژ بسیار بالاست؛ پمپ جابجایی مثبت انتخاب کنید.');fluidNote(i,w);
+ if(par>1)w.push('ℹ️ در موازی برای هر پمپ شیر یک‌طرفه لازم است؛ با خاموش شدن یک پمپ، NPSH و بار موتور باقی‌مانده را جدا بررسی کنید.');
+ if(ser>1)w.push('ℹ️ در سری، فشار مجاز پوسته و سیل پمپ آخر را کنترل کنید.');
+ const em=elec(P,i,w),pr=pipeRows(S.s,S.d,i,w,1.5,3);
+ return out+compareC(i)+tbl('نقطه کار واقعی',[['دبی کل m³/h',F(Q)],['هد کل m',F(H)],['دبی / هد هر پمپ',F(q,1)+' / '+F(h,1)],['راندمان تقریبی پمپ %',F(eta*100,1)],['توان هیدرولیکی کل kW',F(i.rho*G*Q/3600*H/1000)],['توان محور هر پمپ kW',F(P)],['دور لازم (VFD) برای دبی مورد نیاز %',F(100*Math.sqrt((des.H/ser/(1-(1-visc(i).cq)*(i.q/par/(visc(i).cq*r*i.qr))**.75)+a*(i.q/par/visc(i).cq)**2)/i.h0),1)],['گشتاور محور N·m',F(9550*P/(i.rpm*r),1)],['فشار مکش / رانش barg',F(psuc)+' / '+F(pdis)],['حداکثر فشار شات‌آف barg',F(i.ps+i.rho*G*(i.zs+ser*r*r*i.h0)/1e5)],['NPSHa / NPSHr m',F(npa)+' / '+F(npr)],['سرعت مخصوص Ns (متریک، یک طبقه)',F(i.rpm*root/i.hr**.75,1)],['سرعت مخصوص مکش Nss (تک‌مکشه)',F(i.rpm*root/i.npr**.75,0)]])+tbl('الکتروموتور',em)+tbl('لوله‌کشی',pr)+notes(w)+chart(hp,hs,Qm,Q,H);
+}
+function positive(i){
+ const n=i.mode=='one'?1:i.n,par=i.mode=='par'?n:1,ser=i.mode=='ser'?n:1,rec=i.type=='rec',dbl=rec&&i.act==2,w=[];
+ if(dbl&&i.z>2)return'<div class="box w">عملکرد دوطرفه فقط برای ۱ یا ۲ سیلندر پشتیبانی می‌شود.</div>';
+ const A=d=>Math.PI*d*d/4;
+ const Vd=rec?(dbl?2*A(i.D)-A(i.rod):A(i.D))*i.S*i.z/1000:i.vd; // cm3/rev
+ const qt=Vd*i.N*60/1e6,q=qt*i.ev/100,Q=q*par,S=system(Q/3600,i);
+ const C=rec?(dbl?{1:.2,2:.115}:{1:.4,2:.2,3:.066,5:.04})[i.z]:0;
+ const ha=rec?i.ls*S.s.v*i.N*C/(i.Kf*G):0;
+ const psuc=i.ps+i.rho*G*(i.zs-S.s.h-S.s.v**2/(2*G))/1e5,pdis=i.pd+i.rho*G*(i.zd+S.d.h-S.d.v**2/(2*G))/1e5;
+ const dp=Math.max(0,pdis-psuc),each=dp/ser,P=qt/3600*each*1e5/(i.eh/100)/1000;
+ const npa=(i.ps+ATM-i.pv)*1e5/(i.rho*G)+i.zs-S.s.h-ha;
+ const set=Math.max(pdis*1.1,pdis+1.7);
+ if(dp==0)w.push('⚠️ اختلاف فشار صفر یا منفی است؛ مایع ممکن است از پمپ عبور آزاد کند.');
+ if(set>i.mawp)w.push('⛔ تنظیم پیشنهادی شیر اطمینان از فشار مجاز پمپ بیشتر است.');
+ if(npa<i.npr+.6)w.push('⛔ NPSHa کافی نیست؛ مکش را کوتاه‌تر و بزرگ‌تر کنید'+(rec?' یا دمپر ضربان مکش نصب کنید.':'.'));
+ if(ser>1)w.push('⚠️ سری کردن پمپ جابجایی مثبت توصیه نمی‌شود: اختلاف دبی دو پمپ فشار میانی خطرناک می‌سازد؛ شیر اطمینان میانی لازم است. تقسیم مساوی ΔP فرض شده.');
+ if(i.nu>500&&i.N>200)w.push('⚠️ سیال بسیار ویسکوز: دور پمپ را کم و مکش را بزرگ کنید.');if(i.nu<2)w.push('⚠️ سیال رقیق: لغزش پمپ دورانی زیاد می‌شود؛ راندمان حجمی واقعی را از سازنده بگیرید.');fluidNote(i,w);
+ w.push('ℹ️ شیر اطمینان روی رانش هر پمپ، پیش از هر شیر قطع‌کن، الزامی است. هرگز با رانش بسته راه‌اندازی نکنید.');
+ const em=elec(P,i,w),pr=pipeRows(S.s,S.d,i,w,1,2);
+ return compareP(i,q,qt)+tbl('دبی و فشار',[['جابجایی هر دور cm³/rev',F(Vd,1)],['دبی نظری هر پمپ m³/h',F(qt,3)],['دبی واقعی هر پمپ m³/h',F(q,3)],['دبی کل آرایش m³/h',F(Q,3)],['لغزش هر پمپ m³/h',F(qt-q,3)],['فشار مکش / رانش barg',F(psuc)+' / '+F(pdis)],['ΔP کل / هر پمپ bar',F(dp)+' / '+F(each)],['تنظیم شیر اطمینان barg',F(set)],['NPSHa / NPSHr m',F(npa)+' / '+F(i.npr)],['هد شتاب m',F(ha)]])+tbl('توان و محرک',[['توان محور هر پمپ kW',F(P)],['راندمان کلی پمپ %',F(i.ev*i.eh/100,1)],['گشتاور محور پمپ N·m',F(9550*P/i.N,1)],['نسبت گیربکس / پولی',F(i.rpm/i.N)],...(rec?[['سرعت متوسط پیستون m/s',F(2*i.S*i.N/60000)]]:[]),...em])+tbl('لوله‌کشی (دبی متوسط)',pr)+notes(w);
+}
+const list=(h,a)=>`<details><summary>${h}</summary><ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul></details>`;
+function gasLine(i){
+ const Pa=i.gP+ATM,T=i.gT+273.15,M=GAS[i.fl][1],rho=Pa*1e5*M/(i.gZ*8314*T),Q=i.gq*ATM/Pa*T/273.15*i.gZ/3600,req=Math.sqrt(4*Q/Math.PI/i.gv)*1000;
+ const k=Object.keys(PIPE).find(k=>PIPE[k][0]-2*PIPE[k][1]>=req);if(!(Pa>0&&T>0&&k))return'<div class="box w">ورودی خط گاز نامعتبر یا سایز بزرگ‌تر از 24 اینچ است.</div>';
+ const d=PIPE[k][0]-2*PIPE[k][1],v=Q/(Math.PI*(d/1000)**2/4),Re=rho*v*d/1000/(M>20?1.8e-5:1.1e-5),f=Re<2300?64/Re:.25/Math.log10(.045/d/3.7+5.74/Re**.9)**2,dp=(f*i.gL/(d/1000)+i.gK)*rho*v*v/2/1e5;
+ return tbl('خط گاز',[['چگالی در شرایط خط kg/m³',F(rho)],['دبی واقعی m³/h',F(Q*3600,1)],['قطر لازم mm',F(req,1)],['سایز پیشنهادی',k+' اینچ'],['سرعت واقعی m/s',F(v,1)],['افت فشار bar',F(dp,3)]])+(dp>.1*Pa?'<div class="box w">افت فشار بیش از 10٪ فشار مطلق است؛ این روش معتبر نیست، سایز را بزرگ‌تر کنید.</div>':'');
+}
+function piping(i){
+ const w=[],m=MAT[i.mat],gas=GAS[i.fl];
+ if(gas){const Pa=i.gP+ATM,T=i.gT+273.15;if(!(Pa>0&&T>0))return gasLine(i);i={...i,q:i.gq*ATM/Pa*T/273.15*i.gZ,vs:i.gv,vd:i.gv,rf:1000};
+  if(GAS[i.fl]&&i.gP>i.P)w.push('⛔ فشار خط گاز از فشار طراحی بیشتر است.');
+  w.push('ℹ️ خط گاز: وزن ساپورت با حالت پر از آب (هیدروتست) حساب شده است. تست پنوماتیک خطرناک است و روش جدا دارد.');if(i.fl=='ng')w.push('🔥 گاز قابل اشتعال: اتصال زمین، نشت‌یابی، شیر اطمینان و پرج با نیتروژن.')}
+ const pick=v=>{const req=Math.sqrt(4*i.q/3600/v/Math.PI)*1000,k=Object.keys(PIPE).find(k=>PIPE[k][0]-2*PIPE[k][1]>=req);return{req,k}};
+ const a=pick(i.vs),b=pick(i.vd);
+ const size=k=>{if(!k)return'بزرگ‌تر از 24 اینچ';const d=PIPE[k][0]-2*PIPE[k][1];return`${k}" (ID ${F(d,1)}, v=${F(i.q/3600/(Math.PI*(d/1000)**2/4))})`};
+ let out=gas?gasLine(i):tbl('سایز پیشنهادی (ضخامت STD)',[['قطر داخلی لازم مکش mm',F(a.req,1)],['لوله مکش',size(a.k)],['قطر داخلی لازم رانش mm',F(b.req,1)],['لوله رانش',size(b.k)]]);
+ if(!gas&&a.k&&b.k){const id=k=>(PIPE[k][0]-2*PIPE[k][1]).toFixed(1);out+=`<button class="use" onclick="useSize(${id(a.k)},${id(b.k)})">این قطرها را در محاسبات پمپ بگذار</button>`}
+ const k=i.nps=='auto'?b.k:i.nps;if(!k)return out;
+ const[D,t,tab_]=PIPE[k],d=D-2*t,P=i.P/10,L=(i.sp||tab_)*1000;
+ const I=Math.PI/64*(D**4-d**4),Z=2*I/D;
+ const wm=Math.PI/4*(D*D-d*d)/1e6*m.r+Math.PI/4*(d/1000)**2*i.rf+i.wi,wn=wm*G/1000; // kg/m, N/mm
+ const M=wn*L*L/8,sag=5*wn*L**4/(384*m.E*I);
+ const treq=(P*D/(2*(m.S+.4*P))+i.c)/.875;
+ const dc=D-2*(t-i.c),Zc=Math.PI/32*(D**4-dc**4)/D,SL=t>i.c?P*D/(4*(t-i.c))+M/Zc:Infinity;
+ const dT=i.T-i.Ta,dl=m.a*Math.abs(dT)*i.L*1000,st=m.E*m.a*Math.abs(dT),Fa=st*Math.PI/4*(D*D-d*d)/1000;
+ const SA=1.25*m.S+.25*m.S,leg=Math.sqrt(3*m.E*D*dl/SA)/1000;
+ const v=i.q/3600/(Math.PI*(d/1000)**2/4),Kb=(FL[i.fl]?.[4]??2.2)*1e9,cw=Math.sqrt(Kb/i.rf/(1+Kb*d/(m.E*1e6*t))),surge=i.rf*cw*v/1e5;
+ if(!gas&&i.P+surge>1.33*i.P)w.push('⚠️ ضربه قوچ در قطع ناگهانی زیاد است: شیر کندبند، VFD/راه‌انداز نرم یا ضربه‌گیر بررسی شود.');
+ if(treq>t)w.push('⛔ ضخامت STD کافی نیست؛ رده ضخامت بالاتر انتخاب کنید.');
+ if(SL>m.S)w.push('⛔ تنش پایدار از حد مجاز بیشتر است؛ فاصله ساپورت را کم یا ضخامت را زیاد کنید.');
+ if(i.sp>tab_)w.push(`⚠️ فاصله ساپورت از مقدار جدول (${tab_}m) بیشتر است.`);
+ if(sag>13)w.push('⚠️ خیز لوله زیاد است (احتمال تجمع مایع)؛ ساپورت‌ها را نزدیک‌تر کنید.');
+ if(st>SA)w.push('⚠️ خط را بین دو انکر صلب نبندید؛ انعطاف (خم L یا Z، لوپ) لازم است.');
+ if(i.T>m.T||i.T<-29)w.push('⛔ دما خارج از محدوده خواص این برنامه است؛ مقادیر مجاز را از ASME B31.3 بگیرید.');
+ 
+ return out+list('عیب‌یابی سریع',['صدای شن و ارتعاش: کاویتاسیون؛ صافی، سطح مایع و دمای سیال','دبی صفر: هواگیری، جهت چرخش، شیر بسته','آمپر بالا: دبی بیش از حد، ویسکوزیته یا چگالی بالا، گیر مکانیکی','آسیب مکرر سیل و بلبرینگ: ناهم‌محوری، بار نازل، کار دور از BEP'])+tbl(`ضخامت و تنش – لوله ${k}"`,[['ضخامت لازم با خوردگی و رواداری mm',F(treq)],['ضخامت STD mm',F(t)],['وزن خط پر kg/m',F(wm,1)],['فاصله ساپورت m',F(L/1000,1)],['بار تقریبی هر ساپورت kN',F(wn*L/1000)],['خیز وسط دهانه mm',F(sag,1)],['تنش پایدار / مجاز MPa',F(SL,1)+' / '+m.S],['ضریب اطمینان تنش پایدار',F(m.S/SL)],['فشار هیدروتست حداقل barg',F(1.5*i.P,1)],['سرعت موج / ضربه قوچ',gas?'—':F(cw,0)+' m/s / '+F(surge,1)+' bar']])
+ +tbl('انبساط حرارتی',[['تغییر طول mm',F(dl,1)],['تنش در حالت کاملاً مقید MPa',F(st,0)],['نیروی انکر در حالت مقید kN',F(Fa,0)],['دامنه تنش مجاز SA MPa',F(SA,0)],['حداقل طول بازوی انعطاف (guided cantilever) m',F(leg)]])+notes(w)
+ +(gas?'':list('اصول لوله‌کشی مکش',['کوتاه، مستقیم و با حداقل زانو؛ مکش دست‌کم یک سایز بزرگ‌تر از نازل در صورت نیاز','تبدیل خارج‌ازمرکز؛ در مکش افقی معمولاً سطح صاف بالا (FOT) تا هوا جمع نشود','۵ تا ۱۰ برابر قطر لوله مستقیم قبل از نازل مکش','بدون نقطه بلندِ حبس هوا؛ شیر مکش تمام‌گذر و همیشه باز در کار','صافی با امکان اندازه‌گیری اختلاف فشار'])
+ +list('اصول لوله‌کشی رانش',['تبدیل هم‌مرکز، سپس شیر یک‌طرفه و بعد شیر قطع‌کن','گیج فشار، تخلیه و هواگیری','سانتریفیوژ: خط حداقل جریان؛ جابجایی مثبت: شیر اطمینان و دمپر ضربان'])
+ )+list('ساپورت‌گذاری و نازل پمپ',['ساپورت نزدیک نازل‌ها تا وزن لوله روی پمپ نیفتد','ساپورت جدا برای شیرها و اجزای سنگین (جدول فاصله، بار متمرکز را شامل نمی‌شود)','نزدیک پمپ ساپورت قابل تنظیم؛ گاید و انکر را با مسیر انبساط جانمایی کنید','فلنج‌ها بدون زور هم‌راستا شوند؛ هم‌محوری پمپ پیش و پس از اتصال لوله کنترل شود','بار مجاز نازل را با سازنده یا API 610 تطبیق دهید'])
+ +'<div class="box">این بررسی سرانگشتی است (لوله مستقیم، تکیه‌گاه ساده، SIF=1). تنش زانو و انشعاب، باد، زلزله و بار نازل محاسبه نشده‌اند؛ خط داغ یا حساس را با CAESAR II تحلیل و مهندس ذی‌صلاح تأیید کند.</div>';
+}
+function useSize(s,d){for(const t of ['c','p']){saved[t+'ds']=s;saved[t+'dd']=d}calc();alert('قطرها به هر دو قسمت پمپ منتقل شد.')}
+const gd=(h,f,t)=>`<details><summary>${h}</summary>${f?`<div class="fx">${f}</div>`:''}<ul>${t.map(x=>`<li>${x}</li>`).join('')}</ul></details>`;
+const GUIDE=gd('روش استفاده و محاسبه','',['سیال را انتخاب کنید، سپس مشخصات پمپ، موتور و لوله را وارد کنید؛ نتایج زنده به‌روز می‌شوند.','سانتریفیوژ: منحنی پمپ و سیستم ساخته و محل تقاطع (نقطه کار) با روش نصف‌کردن پیدا می‌شود.','جابجایی مثبت: دبی از جابجایی و دور، و فشار از سیستم لوله‌کشی به دست می‌آید.'])
++gd('افت فشار در لوله','v = Q / (π·D²/4)\nRe = v·D / ν\nf = 64/Re            (Re<2300)\nf = 0.25/[log(ε/3.7D + 5.74/Re^0.9)]²\nhf = (f·L/D + ΣK) · v²/2g',['معادله دارسی–وایسباخ و Swamee–Jain. K خروجی لوله را در رانش لحاظ کنید.','K تقریبی: زانو 90° حدود 0.3 تا 0.75، شیر دروازه‌ای 0.2، یک‌طرفه 2، ورودی 0.5، خروجی 1.'])
++gd('هد سیستم و NPSH','H = (Pd−Ps)/ρg + (zd−zs) + hfs + hfd\nNPSHa = (Ps+Patm−Pv)/ρg + zs − hfs − ha',['حاشیه حداقل 0.6m نسبت به NPSHr.','برای رفع کاویتاسیون: بالا بردن سطح مایع، قطر مکش بزرگ‌تر، دمای کمتر، دور کمتر.'])
++gd('منحنی پمپ، سری، موازی، VFD','a = (H0−Hr)/Qr²\nH = r²·H0 − a·Q²     (r = N/N0)\nParallel: H = H1(Q/n)\nSeries:   H = n·H1(Q)\nQ∝N , H∝N² , P∝N³',['منحنی سه‌نقطه‌ای تقریبی است.','راندمان تقریبی: η = ηBEP·x(2−x) و x = Q/QBEP (برای x>1 حداقل ضریب 0.5).','NPSHr تقریبی: NPSHr·r²·max(1,x²).'])
++gd('اصلاح ویسکوزیته HI 9.6.7','B = 16.5·ν^0.5·H^0.0625 / (Q^0.375·N^0.25)\nCQ = exp(−0.165·(logB)^3.15)\nCη = B^(−0.0547·B^0.69)\nCH = 1 − (1−CQ)·(Q/Qvis_BEP)^0.75',['ν برحسب cSt، Q و H در BEP آب (m³/h و m). برای B≤1 اصلاحی نیست.'])
++gd('توان و موتور','Ph = ρ·g·Q·H\nPshaft = Ph / ηp\nPin = Pshaft / ηm\nI = Pin / (√3·V·cosφ)\nT = 9550·P(kW)/rpm',['حاشیه موتور: زیر 22kW برابر 125٪، 22 تا 55 برابر 115٪، بالاتر 110٪.'])
++gd('پمپ جابجایی مثبت','Vd = A·S·z    (double: (2A−Arod)·S·z)\nQ = Vd·N·ηv\nPshaft = Qth·ΔP / ηmech\nha = L·v·N·C / (K·g)\nPSV = max(1.1·Pd , Pd+1.7 bar)',['C: سیمپلکس یک‌طرفه 0.4، دوپلکس 0.2، دوپلکس دوطرفه 0.115، تریپلکس 0.066، پنج‌تایی 0.04.','هرگز با رانش بسته کار نکند؛ دبی را با دور یا بای‌پس تنظیم کنید.'])
++gd('سایز، ضخامت و تنش','D = √(4Q/πv)\nt = P·D / 2(S·E + P·Y)\nTreq = (t + c) / 0.875\nSL = P·D/4t + M/Z ≤ Sh',['ASME B31.3، لوله بدون درز E=1 و Y=0.4.','سرعت پیشنهادی مایع: مکش 0.6 تا 1.5 و رانش 1.5 تا 3 m/s. گاز حدود 15 تا 30 m/s.'])
++gd('ساپورت و انبساط','M = w·L²/8\nδ = 5·w·L⁴ / 384EI\nΔL = α·L·ΔT\nSA = f(1.25Sc + 0.25Sh)\nLeg = √(3·E·D·ΔL / SA)',['ساپورت نزدیک شیرهای سنگین، تغییر جهت و نازل پمپ.','انبساط را با خم L یا Z یا لوپ جذب کنید؛ انکر و گاید هماهنگ باشند.'])
++gd('ضربه قوچ و گاز','a = √[(K/ρ)/(1 + K·D/(E·t))]\nΔp = ρ·a·Δv\nρgas = P·M/(Z·R·T)\nΔp = (f·L/D + K)·ρv²/2',['ژوکوفسکی برای قطع ناگهانی. روش گاز فقط تا افت 10٪ فشار مطلق معتبر است.'])
++gd('راهکارهای فنی و عیب‌یابی','',['دبی زیاد: VFD یا تراش پروانه بهتر از تنگ کردن شیر است.','دبی کم: چرخش، صافی، هواگیری، سایش رینگ و پروانه.','ارتعاش: هم‌محوری، کاویتاسیون، بار نازل، بالانس، بلبرینگ.','داغ شدن: کمتر از حداقل جریان یا کار با شیر بسته.','نشتی سیل: خشک‌کار کردن، فلاش، ناهم‌محوری.'])
++'<div class="box">فرمول‌ها برای برآورد مهندسی‌اند و جای استاندارد، دیتاشیت و تأیید مهندس مسئول را نمی‌گیرند.</div>';
+function calc(){
+ if(tab=='g'){$('out').innerHTML=GUIDE;return}
+ const i={};let bad=false;
+ for(const s of FORMS[tab])for(const[id,,d]of s.a){const raw=$(id).value;saved[tab+id]=raw;
+  if(['mode','type','nps','mat','fl'].includes(id))i[id]=raw;else{i[id]=num(raw);if(!isFinite(i[id])||(!TXT.includes(id)&&i[id]<0))bad=true}}
+ try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(x){}
+ const pos=tab=='s'?['q','vs','vd','P','rf','L','gq','gv','gZ','gL']:['rho','nu','ds','dd','v','pf','em','rpm','kw','n',...(tab=='c'?['qr','hr','eta','sp','npr','q']:['N','ev','eh','Kf',...(i.type=='rec'?['D','S']:['vd'])])];
+ bad=bad||pos.some(k=>!(i[k]>0))||(tab!='s'&&!Number.isInteger(i.n))||['eta','em','ev','eh'].some(k=>i[k]>100)||i.pf>1||(tab=='p'&&i.act==2&&i.rod>=i.D);
+ $('out').innerHTML=bad?'<div class="box w">ورودی نامعتبر است: خانه‌های خالی، صفر، منفی یا درصد بیش از 100 را بررسی کنید.</div>':({c:centrifugal,p:positive,s:piping,g:()=>GUIDE})[tab](i);
+}
+$('f').addEventListener('input',e=>{const id=e.target.id,x=FL[e.target.value];
+ if(id=='fl'&&x){['rho','nu','pv'].forEach((k,j)=>{if($(k))$(k).value=x[j+1]});if($('rf'))$('rf').value=x[1]}else if(['rho','nu','pv','rf'].includes(id)&&$('fl'))$('fl').value='';calc()});
+$('tc').onclick=()=>{tab='c';build()};$('tg').onclick=()=>{tab='g';build()};$('ts').onclick=()=>{tab='s';build()};$('tp').onclick=()=>{tab='p';build()};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+build();
+</script></body></html>
